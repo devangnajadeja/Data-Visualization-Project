@@ -1,0 +1,161 @@
+---
+title: "Interactive Pollution Hotspots Map with leaflet"
+author: "Devangna Jadeja"
+date: "`r format(Sys.time(), '%d %B %Y')`"
+output:
+  html_document:
+    theme: readable
+    toc: true
+    toc_float: true
+    code_folding: show
+    highlight: tango
+    df_print: paged
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE, message = FALSE, warning = FALSE,
+  fig.width = 7, fig.height = 5.2, fig.align = "center"
+)
+```
+
+## Introduction:
+
+This code‑through shows how to build a interactive map of air‑pollution hotspots using the leaflet package in R. Leaflet makes web maps with just a few lines of code. You’ll drop points on a map, color them by pollution level, and add popups that explain what each place is.
+
+## Content Overview:
+
+We’ll set up the packages, create a small demo dataset of cities with approximate PM2.5 values, draw a clean map, and then try cluster markers as further advanced example.
+
+## Why you should care ?
+
+Location matters for environmental decisions. A simple, interactive map helps you (and your audience) see where pollution concentrates and how severe it is. 
+
+## Learning objectives:
+
+By the end, you will be able to turn a simple table of city locations and PM2.5 readings into an interactive web map, customize the colors and sizes to reflect severity, export the map as HTML for sharing, and extend it with clusters or a heatmap—without needing GIS expertise.
+
+## Build a pollution hotspots map:
+
+
+```{r packages}
+# install.packages(c("leaflet","leaflet.extras","dplyr","readr","htmlwidgets","scales"))
+
+library(leaflet)        
+library(dplyr)          
+library(readr)          
+library(htmlwidgets)    
+library(scales)         
+```
+
+### Create a small demo dataset:
+
+> Note: Values below are illustrative and not current measurements. Replace with your real data when you have it.
+
+```{r data}
+pm25_cities <- dplyr::tibble(
+  city = c(
+    "Delhi","Lahore","Dhaka","Hotan","Kashgar","Kabul","Kathmandu","Ulaanbaatar",
+    "Lagos","Tehran","Cairo","Beijing","Shanghai","Jakarta","Bangkok","Hanoi",
+    "Mexico City","Los Angeles","London","Paris","Warsaw","Krakow","Milan",
+    "Manila","Nairobi","Santiago","Lima","Bogota","Johannesburg","Sydney","Seoul","Hong Kong","Riyadh"
+  ),
+  country = c(
+    "India","Pakistan","Bangladesh","China","China","Afghanistan","Nepal","Mongolia",
+    "Nigeria","Iran","Egypt","China","China","Indonesia","Thailand","Vietnam",
+    "Mexico","USA","UK","France","Poland","Poland","Italy",
+    "Philippines","Kenya","Chile","Peru","Colombia","South Africa","Australia","South Korea","China (SAR)","Saudi Arabia"
+  ),
+  lat = c(
+    28.6139,31.5204,23.8103,37.1107,39.4677,34.5553,27.7172,47.8864,
+    6.5244,35.6892,30.0444,39.9042,31.2304,-6.2088,13.7563,21.0278,
+    19.4326,34.0522,51.5074,48.8566,52.2297,50.0647,45.4642,
+    14.5995,-1.2921,-33.4489,-12.0464,4.7110,-26.2041,-33.8688,37.5665,22.3193,24.7136
+  ),
+  lon = c(
+    77.2090,74.3587,90.4125,79.9372,75.9938,69.2075,85.3240,106.9057,
+    3.3792,51.3890,31.2357,116.4074,121.4737,106.8456,100.5018,105.8342,
+    -99.1332,-118.2437,-0.1278,2.3522,21.0122,19.9450,9.1900,
+    120.9842,36.8219,-70.6693,-77.0428,-74.0721,28.0473,151.2093,126.9780,114.1694,46.6753
+  ),
+  pm25 = c(
+    92,97,85,110,95,80,65,62,
+    70,67,74,55,42,45,35,40,
+    29,12,12,13,24,27,22,
+    25,18,20,23,17,26,9,24,24,62
+  )
+)
+
+# Quick check
+pm25_cities |> dplyr::arrange(desc(pm25)) |> head(10)
+```
+
+### Draw a basic interactive map:
+
+```{r basic-map}
+pal <- colorNumeric(palette = "YlOrRd", domain = pm25_cities$pm25)
+
+m <- leaflet(pm25_cities) |>
+  addProviderTiles("CartoDB.Positron") |>
+  addCircleMarkers(
+    lng = ~lon, lat = ~lat,
+    radius = ~scales::rescale(pm25, to = c(5, 16)),
+    stroke = TRUE, weight = 1,
+    fillOpacity = 0.85,
+    color = ~pal(pm25), fillColor = ~pal(pm25),
+    label = ~paste0(city, ", ", country),
+    popup = ~sprintf("<b>%s, %s</b><br/>PM2.5 (illustrative): <b>%g</b> µg/m³",
+                     city, country, pm25)
+  ) |>
+  addLegend(
+    "bottomright",
+    pal = pal, values = ~pm25,
+    title = "PM2.5 (µg/m³)",
+    opacity = 0.9
+  )
+
+m
+```
+
+### Table: Top 10 most polluted
+
+```{r top10}
+top10 <- pm25_cities |>
+  arrange(desc(pm25)) |>
+  slice_head(n = 10) 
+
+top10 
+```
+
+## Advanced example:
+
+### Cluster markers for dense areas: 
+> Cluster markers group nearby pins into one bubble with a number so the map stays clean. As you zoom or click, the bubble splits to show smaller clusters and then the individual points.
+
+```{r clusters}
+m_clusters <- leaflet(pm25_cities) |>
+  addProviderTiles("CartoDB.Positron") |>
+  addCircleMarkers(
+    lng = ~lon, lat = ~lat,
+    radius = 6, stroke = TRUE, weight = 1,
+    fillOpacity = 0.9, color = "#444444",
+    fillColor = ~colorNumeric("YlOrRd", pm25_cities$pm25)(pm25),
+    label = ~paste0(city, ", ", country, " — PM2.5: ", pm25),
+    clusterOptions = markerClusterOptions()
+  )
+
+m_clusters
+```
+
+## Further resources:
+
+- Leaflet for R — Getting Started [https://rstudio.github.io/leaflet/](https://rstudio.github.io/leaflet/)
+- Leaflet (CRAN package page) [https://cran.r-project.org/package=leaflet](https://cran.r-project.org/package=leaflet)
+- OpenAQ API — open air-quality data [https://docs.openaq.org/](https://docs.openaq.org/)
+
+
+## Works cited:
+
+- Wickham, H. et al. (2024). *dplyr*: A Grammar of Data Manipulation. CRAN.  
+- Wickham, H. et al. (2024). *readr*: Read Rectangular Text Data. CRAN.  
+- Vaidyanathan, R. et al. (2024). *htmlwidgets*: HTML Widgets for R. CRAN.
